@@ -1,0 +1,56 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root { color: #111c34; background: #f5f7fb; font: 14px/1.5 "Segoe UI", sans-serif; }
+body, p, h1, h2 { margin: 0; }
+header, .brand, .check, .actions, #status { display: flex; align-items: center; gap: 9px; }
+header { padding: 17px 19px; justify-content: space-between; background: white; border-bottom: 1px solid #dfe5f0; flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 21px; letter-spacing: -.05em; }
+.brand > span { display: grid; width: 27px; gap: 2px; margin-left: 3px; transform: skewX(-16deg); }
+.brand i { height: 7px; border-radius: 2px 2px 5px 2px; background: #2659ee; }
+.brand i:nth-child(2) { width: 72%; background: #387afc; }
+.brand i:last-child { width: 37%; background: #56a5ff; }
+a { font-size: 13px; font-weight: 600; color: #214ed2; text-decoration: none; }
+a:hover { text-decoration: underline; }
+main { padding: 20px 16px; max-width: 520px; margin: auto; }
+.intro { padding: 24px 45% 24px 19px; background: linear-gradient(90deg,#eaf2ff 44%, transparent 68%), url(import.webp) right center/60% auto no-repeat #d2e3ff; border-radius: 16px; }
+h1 { font-size: 23px; letter-spacing: -.045em; line-height: 1.17; }
+h2 { font-size: 15px; letter-spacing: -.015em; overflow-wrap: anywhere; }
+body:has(#controls:not([hidden])) .intro { background: none; padding: 0 2px; }
+#status { margin: 15px 0; padding: 12px 14px; background: #e7efff; border-radius: 11px; color: #224499; font-size: 13.5px; overflow-wrap: anywhere; }
+#status::before { content: ""; flex: none; height: 7px; width: 7px; background: currentColor; border-radius: 50%; }
+#status[data-tone=error] { color: #9b3224; background: #ffebe8; }
+#status[data-tone=review] { color: #875310; background: #fff0d3; }
+#status[data-tone=success] { color: #087762; background: #ddf7ed; }
+form, section { background: white; border: 1px solid #dfe5f0; border-radius: 15px; padding: 19px; box-shadow: 0 2px 5px #13285208; }
+label { display: block; font-size: 13px; font-weight: 600; color: #26334b; margin-bottom: 17px; }
+input:not([type=checkbox]), select, button { display: block; border-radius: 9px; width: 100%; min-width: 0; padding: 10px 12px; font: inherit; font-size: 14px; }
+input:not([type=checkbox]), select { background: white; border: 1px solid #ced7e7; margin-top: 6px; font-weight: 400; color: #111c34; }
+input[type=checkbox] { width: 16px; height: 16px; margin: 2px 0 0; accent-color: #2659ee; flex: none; }
+.check { font-weight: 450; cursor: pointer; align-items: flex-start; }
+button { color: white; font-weight: 600; cursor: pointer; border: 1px solid transparent; background: #2659ee; transition: background-color .15s; }
+button:hover { background: #1946cc; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid #79a8ff; outline-offset: 2px; }
+#question { padding: 15px; margin: 17px 0; border: 1px solid #d4e1fc; background: #f4f8ff; border-radius: 12px; }
+#prompt { margin-bottom: 7px; overflow-wrap: anywhere; }
+#answer { margin-bottom: 12px; }
+#detail, .hint { font-size: 12.5px; color: #5e6d87; }
+.hint { margin-top: 14px; text-align: center; }
+progress { display: block; width: 100%; height: 7px; margin: 15px 0 8px; appearance: none; }
+progress::-webkit-progress-bar { border-radius: 8px; background: #e6edfb; }
+progress::-webkit-progress-value { border-radius: 8px; background: #2659ee; transition: width .22s; }
+.actions { margin-top: 19px; flex-wrap: wrap; }
+.actions button { flex: 1 0 auto; width: auto; font-size: 13px; }
+#pause { background: white; border-color: #d6deeb; color: #374665; }
+#pause:hover { background: #f4f7ff; }
+#approve { margin: 18px 0; background: #087762; }
+#approve:hover { background: #09614f; }
+#cancel, #logout { background: none; color: #aa3c2b; margin-top: 12px; padding: 6px; font-size: 13px; }
+#logout { color: #576682; }
+#cancel:hover, #logout:hover { text-decoration: underline; }
+@media (max-width: 300px) {
+  main { padding: 14px 10px; }
+  .intro { background: #eaf2ff; padding: 16px; }
+  h1 { font-size: 20px; }
+  .actions button { flex-basis: 100%; }
+}

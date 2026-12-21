@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fieldwork · AI Apply</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><span aria-hidden="true"><i></i><i></i><i></i></span>Fieldwork</div>
+    <a href="http://localhost:3000" target="_blank" rel="noreferrer">Workspace <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <div class="intro"><h1>Application assistant</h1></div>
+    <p id="status" role="status">Sign in with your Fieldwork account.</p>
+    <form id="login">
+      <label>Email address<input type="email" id="email" autocomplete="username" required placeholder="you@example.com"></label>
+      <label>Password<input type="password" id="password" autocomplete="current-password" required placeholder="Enter your password"></label>
+      <button>Connect account</button>
+    </form>
+    <section id="setup" hidden>
+      <label>Employment country<select id="country"></select></label>
+      <label class="check"><input type="checkbox" id="semantic">Suggest matches using AI</label>
+      <button id="start">AI Apply to current tab</button>
+      <p class="hint">You’ll review the completed form before submitting.</p>
+    </section>
+    <section id="controls" hidden>
+      <h2 id="target"></h2>
+      <progress id="progress" max="1" value="0" aria-label="Fields filled"></progress>
+      <p id="detail"></p>
+      <div id="question" hidden>
+        <label id="prompt" for="answer"></label>
+        <input id="answer" list="choices" placeholder="Enter your answer">
+        <datalist id="choices"></datalist>
+        <label class="check"><input type="checkbox" id="reuse">Reuse for this employer and country</label>
+        <button id="confirm">Confirm answer</button>
+      </div>
+      <button id="approve" hidden>Approve and submit application</button>
+      <div class="actions">
+        <button id="pause">Pause for manual control</button>
+        <button id="resume">Resume</button>
+      </div>
+      <button id="cancel">End session</button>
+    </section>
+    <button id="logout" hidden>Disconnect</button>
+  </main>
+  <script src="panel.js"></script>
+</body>
+</html>
