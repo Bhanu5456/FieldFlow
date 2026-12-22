@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS users (
+ id TEXT PRIMARY KEY, login_hash TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, verifier TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tokens (
+ token_hash TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), expires BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS records (
+ owner TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL,
+ PRIMARY KEY(owner,kind,id)
+);
+

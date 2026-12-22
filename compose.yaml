@@ -1,0 +1,61 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: fieldwork
+      POSTGRES_DB: fieldwork
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./migrations/vector.sql:/docker-entrypoint-initdb.d/vector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U fieldwork"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+  objects:
+    image: minio/minio
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: fieldwork
+      MINIO_ROOT_PASSWORD: ${OBJECT_PASSWORD:?Set OBJECT_PASSWORD in .env}
+    volumes: ["objects:/data"]
+  bucket:
+    image: minio/mc
+    depends_on: [objects]
+    environment:
+      OBJECT_PASSWORD: ${OBJECT_PASSWORD}
+    entrypoint: ["/bin/sh","-ec"]
+    command: ['until mc alias set local http://objects:9000 fieldwork "$$OBJECT_PASSWORD"; do sleep 2; done; mc mb --ignore-existing local/documents']
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://fieldwork:${POSTGRES_PASSWORD}@db/fieldwork
+      S3_BUCKET: documents
+      S3_ENDPOINT_URL: http://objects:9000
+      AWS_ACCESS_KEY_ID: fieldwork
+      AWS_SECRET_ACCESS_KEY: ${OBJECT_PASSWORD}
+      REDIS_URL: redis://redis:6379/0
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["state:/srv/fieldwork/.state"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+      bucket: {condition: service_completed_successfully}
+  web:
+    build: ./web
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+  fixture:
+    image: python:3.13-alpine
+    command: ["python","-m","http.server","8081","--directory","/fixture"]
+    volumes: ["./fixture:/fixture:ro"]
+    ports: ["127.0.0.1:8081:8081"]
+volumes:
+  db:
+  objects:
+  state:
+

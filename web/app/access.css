@@ -1,0 +1,89 @@
+.access {
+  display: grid;
+  grid-template-columns: 48% 52%;
+  min-height: 100dvh;
+  background: white;
+  padding: 18px;
+}
+.auth-side {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 25px clamp(32px, 4vw, 75px) 16px clamp(24px, 3vw, 65px);
+}
+.auth-side .brand { font-size: 26px; }
+.auth-form { width: min(400px, 100%); margin: auto; padding: 50px 0; }
+.auth-form h1 { font-size: clamp(34px, 3.2vw, 44px); font-weight: 665; letter-spacing: -.053em; line-height: 1.18; }
+.auth-form > p { font-size: 16px; margin: 10px 0 32px; letter-spacing: -.015em; }
+.auth-form label { font-size: 14px; }
+.auth-form .input-icon { height: 51px; border-radius: 11px; margin: 8px 0 21px; }
+.auth-form .input-icon > svg { width: 19px; height: 19px; }
+.auth-form .input-icon input { font-size: 15px; }
+.auth-form .input-icon .icon { margin-right: -3px; }
+.auth-form .input-icon .icon svg { width: 20px; height: 20px; }
+.auth-form .check { margin: 0 0 25px; font-size: 13.5px; }
+.password-hint { display: flex; align-items: center; gap: 6px; margin: -10px 0 15px; }
+.password-hint svg { width: 14px; }
+.auth-submit { width: 100%; min-height: 51px; border-radius: 11px; font-size: 15.5px; gap: 11px; box-shadow: 0 3px 7px #2255e928, inset 0 1px 0 #ffffff29; }
+.auth-submit svg { transition: transform .2s; }
+.auth-submit:hover svg { transform: translateX(3px); }
+.mode-switch { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 25px; color: var(--muted); }
+.auth-side footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12.5px; }
+.auth-side .guide-trigger { font-size: inherit; gap: 6px; font-weight: 470; }
+.auth-side .guide-trigger svg { width: 16px; }
+.showcase {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: white;
+  border-radius: 25px;
+  padding: clamp(32px, 4.1vw, 80px) clamp(32px, 4.1vw, 80px) clamp(28px, 3.3vw, 64px);
+  background: #0a2043;
+}
+.scene, .showcase::after { position: absolute; inset: 0; z-index: -1; }
+.scene { background: center/cover no-repeat; animation: fade-in .45s ease-out; }
+.scene.skyline { background-image: url(/scenes/skyline.webp); background-position: 55% 36%; }
+.scene.resume-desk { background-image: url(/scenes/resume-desk.webp); background-position: 84% center; }
+.scene.atrium { background-image: url(/scenes/atrium.webp); background-position: 89% center; }
+.showcase::after { content: ""; background: linear-gradient(180deg, transparent 34%, #0617350d 46%, #06142dbf 80%, #071632f0); }
+.caption h2 { font-size: clamp(34px, 3.4vw, 62px); font-weight: 610; line-height: 1.13; letter-spacing: -.05em; text-wrap: balance; }
+.caption p { margin-top: 13px; max-width: 480px; color: #e5ecf9; font-size: clamp(15px, 1.18vw, 19px); line-height: 1.55; text-wrap: pretty; }
+.slide-controls { margin-top: clamp(25px, 5vh, 65px); }
+.slide-controls > div { display: flex; align-items: center; gap: 10px; }
+.slide-controls button { background: none; padding: 0; border: 0; box-shadow: none; }
+.slide-controls button[aria-current] { width: 18px; }
+.slide-controls button[aria-current=true] { width: 41px; }
+.slide-controls button[aria-current]::before { content: ""; width: 100%; height: 4px; border-radius: 4px; background: #ffffff61; }
+.slide-controls button[aria-current=true]::before, .slide-controls button[aria-current]:hover::before { background: white; }
+.slide-controls > div:last-child button { border-radius: 50%; border: 1px solid #ffffff70; height: 45px; width: 45px; backdrop-filter: blur(8px); background: #ffffff0d; }
+.slide-controls > div:last-child button:hover { background: #ffffff33; }
+.slide-controls svg { width: 21px; height: 21px; }
+@keyframes fade-in { from { opacity: .55; } to { opacity: 1; } }
+@media (max-width: 990px) {
+  .access { grid-template-columns: 51% 49%; padding: 12px; }
+  .auth-side { padding: 22px 36px 20px 22px; }
+}
+@media (max-width: 760px) {
+  .access { display: flex; flex-direction: column; padding: 0; }
+  .auth-side { flex: 1; padding: 25px clamp(22px, 7vw, 56px) 22px; grid-template-rows: auto auto 1fr auto; }
+  .auth-side .brand { font-size: 23px; }
+  .auth-side::before {
+    content: "";
+    grid-row: 2;
+    margin-top: 23px;
+    border-radius: 17px;
+    background: url(/scenes/skyline.webp) 52% 23%/cover;
+    height: clamp(105px, 18dvh, 190px);
+  }
+  .auth-form { padding: 32px 0 42px; width: min(100%, 460px); }
+  .auth-form > p { margin: 6px 0 24px; font-size: 15px; }
+  .auth-form .input-icon { margin-bottom: 17px; }
+  .auth-side footer { font-size: 12px; }
+  .showcase { display: none; }
+}
+@media (max-width: 760px) and (max-height: 720px) {
+  .auth-side::before { display: none; }
+  .auth-form { grid-row: 3; }
+}
