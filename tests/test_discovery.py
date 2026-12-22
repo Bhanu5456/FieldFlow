@@ -20,6 +20,28 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         discovery._indexes.clear()
         self.addCleanup(discovery._indexes.clear)
 
+    def test_title_variants_and_country_filters(self):
+        rows = [listing(1, title="Senior Software Engineer", location={"name":"Chennai"}),
+                listing(2, title="Developer, Full-Stack", location={"name":"Gurugram"}),
+                listing(3, title="QA Engineer", location={"name":"Remote"}),
+                listing(4, title="Senior Software Engineer", location={"name":"Remote - Worldwide"}),
+                listing(5, title="Senior Software Engineer", location={"name":"Paris, France"})]
+        def matches(role, country):
+            return discovery.validation_agent({"board":"test","rows":rows,"role":role,"country":country})["jobs"]
+        for query in ("Software Developer", "sr. software engineer", "SWE"):
+            self.assertEqual([job["id"] for job in matches(query,"India")], [1,4])
+        self.assertEqual([job["id"] for job in matches("fullstack engineer","India")], [2])
+        self.assertEqual([job["id"] for job in matches("Quality Assurance","")], [3])
+        self.assertEqual(matches("QA","India"), [])
+        self.assertEqual(matches("Data Analyst",""), [])
+        self.assertEqual(len(matches("","")), 5)
+        self.assertEqual({job["country"] for job in matches("","")}, {""})
+        self.assertEqual({job["country"] for job in matches("","India")}, {"India"})
+
+    def test_explicit_board_configuration_takes_precedence(self):
+        with patch.dict("os.environ", {"GREENHOUSE_BOARDS":"stripe,other,stripe"}):
+            self.assertEqual(discovery.configured_boards(), ["stripe","other"])
+
     async def test_partial_results_before_slow_board_and_validation(self):
         release = asyncio.Event()
 

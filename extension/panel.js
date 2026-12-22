@@ -5,12 +5,12 @@ const win=awaitWindow();
 async function awaitWindow(){return (await chrome.windows.getCurrent()).id}
 async function store(){await chrome.storage.session.set({["run"+await win]:session})}
 async function api(path,method="GET",body){
-  const res=await fetch("http://localhost:8000"+path,{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:body===undefined?undefined:JSON.stringify(body)});
+  const res=await fetch("http://localhost:8000"+path,{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+(session?.workspaceToken || token)},body:body===undefined?undefined:JSON.stringify(body)});
   if(!res.ok){const e=await res.json().catch(()=>({}));throw Error(e.detail||res.statusText)}
   return res.json()
 }
 function ui(){
-  $("login").hidden=!!token;$("setup").hidden=!token||!!session;$("controls").hidden=!session;$("logout").hidden=!token;
+  $("login").hidden=!!token||!!session;$("setup").hidden=!token||!!session;$("controls").hidden=!session;$("logout").hidden=!token||!!session;
   $("target").textContent=session?.origin||""
 }
 function showStatus(message, tone = "info") {
@@ -45,10 +45,17 @@ async function event(stage,extra={}){
 }
 async function action(method,args=[]){
   const s=session;
-  const result=await chrome.scripting.executeScript({target:{tabId:s.tab},func:async(origin,method,args)=>{
+  const result=await chrome.scripting.executeScript({target:{tabId:s.tab},func:async(origin,method,args,applicationUrl)=>{
     if(location.origin!==origin)throw Error("Career site changed. Start a new application session.");
+    if (applicationUrl && method !== "inspect") {
+      const expected = new URL(applicationUrl);
+      const actual = new URL(location.href);
+      if (actual.pathname !== expected.pathname || ["for", "token"].some(key => expected.searchParams.get(key) !== actual.searchParams.get(key))) {
+        throw Error("The selected job changed. Return to the original application.");
+      }
+    }
     return globalThis.fieldwork[method](...args)
-  },args:[s.origin,method,args]});
+  },args:[s.origin,method,args,s.applicationUrl || null]});
   if(result[0]?.error||result[0]?.result===undefined)throw Error("Browser action interrupted. Inspect the employer tab and resume.");
   return result[0].result
 }
@@ -63,6 +70,7 @@ function guard(id){if(id!==epoch||!session)throw new DOMException("Paused","Abor
 async function loop(){
   if(busy)throw Error("Finishing the current browser action. Try resume again.");
   busy=true;const id=++epoch;const visited=new Set();pending=null;review="";$("approve").hidden=true;$("question").hidden=true;
+  const failedFields = new Set();
   try{
     await event("BROWSER_OPENED");
     for(let attempt=0;attempt<300;attempt++){
@@ -76,16 +84,24 @@ async function loop(){
       const answers=unresolved.length?await api("/sessions/"+session.id+"/resolve","POST",{origin:snap.origin,fields:unresolved.map(x=>x.f)}):[];
       guard(id);
       let changed=false;
+      let question=null;
       for(let k=0;k<unresolved.length;k++){
         const {f,i}=unresolved[k],a=answers[k];
         if(!f.required&&!a.value&&!f.invalid&&!/veteran|disability|ethnicity|gender|race|hispanic|military/i.test(f.label))continue;
         let verified=false;
-        if(!a.confirm&&!f.invalid){
+        const fieldKey = JSON.stringify([sign,i,a.value]);
+        if(!a.confirm&&!f.invalid&&!failedFields.has(fieldKey)){
           const file=a.source==="document"?await api("/documents/"+encodeURIComponent(a.value)):null;
           guard(id);verified=await action("fill",[i,f,a.value,file]);guard(id)
+          if (!verified) failedFields.add(fieldKey);
         }
         if(verified){changed=true;break}
-        pending={f,i,sign};
+        if (!question) question = {f,i,sign,a};
+      }
+      if(changed)continue;
+      if (question) {
+        pending=question;
+        const {f,a}=question;
         const filePrompt = f.type === "file";
         const hint = filePrompt ? "Choose the file in the employer tab, then resume." : f.options.join(" / ");
         $("prompt").textContent = [f.label, hint].filter(Boolean).join(" · ");
@@ -96,15 +112,14 @@ async function loop(){
         $("choices").replaceChildren(...f.options.map(v=>Object.assign(document.createElement("option"),{value:v})));
         $("question").hidden=false;await event("USER_INPUT_REQUIRED",{pending:f.label});return
       }
-      if(changed)continue;
       if(snap.errors){await event("USER_INPUT_REQUIRED",{error:"Inspect the employer validation messages and resume."});return}
       let next=snap.next&&!snap.submit?"next":!fields.length&&snap.apply&&!snap.submit?"apply":null;
-      if(snap.submit){review=sign;await event("READY_FOR_REVIEW",counts);$("approve").hidden=false;return}
       const sizes=session.sizes||{};
       for(const section of snap.additions){
         const n=new Set(fields.filter(f=>f.section===section).map(f=>f.index)).size;
         if(n<(sizes[section]||0)){next=section;break}
       }
+      if(snap.submit&&!next){review=sign;await event("READY_FOR_REVIEW",counts);$("approve").hidden=false;return}
       if(!next||visited.has(sign)||session.page>=40){await event("PAUSED",{error:"Inspect the page and continue manually."});return}
       visited.add(sign);await event("NAVIGATING_NEXT_PAGE");guard(id);
       if(!await action("click",[next]))throw Error("Navigation button changed.");
@@ -122,12 +137,38 @@ async function loop(){
 $("login").onsubmit=async e=>{e.preventDefault();try{const r=await api("/auth/login","POST",{email:$("email").value,password:$("password").value});token=r.token;$("password").value="";await chrome.storage.session.set({token});await initialize()}catch(e){report(e)}};
 async function initialize(){
   const saved=await chrome.storage.session.get(["token","run"+await win]);token=saved.token||"";session=saved["run"+await win]||null;
-  if (token) {
+  if (token || session?.workspaceToken) {
     const schema = await api("/schema");
     $("country").replaceChildren(...schema.countries.map(country => new Option(country, country)));
     showStatus(session ? "Session restored. Inspect the tab and resume." : "Open an employer application and start AI Apply.");
   }
   ui();
+}
+async function startWorkspaceRun() {
+  const key = "run" + await win;
+  await navigator.locks.request("fieldwork-launch-" + key, async () => {
+    const run = (await chrome.storage.session.get(key))[key];
+    if (!run?.autoStart) return;
+    session = { ...run, autoStart: false };
+    await store();
+    ui();
+    const id = ++epoch;
+    showStatus("Opening the employer’s application…");
+    try {
+      for (let attempt = 0; attempt < 100; attempt++) {
+        guard(id);
+        const tab = await chrome.tabs.get(run.tab);
+        if (tab.status === "complete" && tab.url === run.applicationUrl) break;
+        if (attempt === 99) throw Error("The form has not finished opening. Check the employer tab and resume.");
+        await sleep(200);
+      }
+      guard(id);
+      await loop();
+    } catch (error) {
+      if (error.name === "AbortError" || session?.id !== run.id) return;
+      await event("PAUSED", { error: error.message });
+    }
+  });
 }
 bind("start",async()=>{
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});const url=new URL(tab.url);
@@ -163,5 +204,11 @@ bind("logout",async()=>{
   showStatus("Sign in with your Fieldwork account.");
   ui();
 });
-initialize().catch(report);
+const initialized = initialize();
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area === "session" && changes["run" + await win]?.newValue?.autoStart) {
+    initialized.then(startWorkspaceRun).catch(report);
+  }
+});
+initialized.then(startWorkspaceRun).catch(report);
 
