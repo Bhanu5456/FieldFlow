@@ -198,20 +198,20 @@ def download(key:str,uid:Owner):
     return dict(name=doc["name"],mime=doc["mime"],data=base64.b64encode(document_bytes(uid,key)).decode())
 
 
-def validate_search(role, country):
-    if country not in m.COUNTRIES or not role.strip():
-        raise HTTPException(422,"Choose a role and supported country")
+def validate_search(country):
+    if country and country not in m.COUNTRIES:
+        raise HTTPException(422,"Choose a supported country or all countries")
 
 
 @app.get("/jobs")
-async def jobs(role:str,country:str,uid:Owner):
-    validate_search(role, country)
+async def jobs(uid: Owner, role: str = "", country: str = ""):
+    validate_search(country)
     return await discovery.search(role.strip(), country)
 
 
 @app.get("/jobs/stream")
-async def stream_jobs(role: str, country: str, uid: Owner):
-    validate_search(role, country)
+async def stream_jobs(uid: Owner, role: str = "", country: str = ""):
+    validate_search(country)
 
     async def updates():
         async for event in discovery.search_updates(role.strip(), country):

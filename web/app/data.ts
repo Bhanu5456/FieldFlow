@@ -67,6 +67,7 @@ export interface Application extends Checkpoint {
 }
 
 export interface Job {
+  country: string;
   id: number;
   board: string;
   title: string;

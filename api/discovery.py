@@ -14,20 +14,32 @@ import httpx
 from langgraph.graph import END, START, StateGraph
 from typing_extensions import TypedDict
 
+DEFAULT_BOARDS = "stripe,airbnb,gitlab,mongodb,okta,datadog,rubrik,twilio,truecaller,zscaler,toast,elastic,deliveroo,purestorage"
 COUNTRY_LOCATIONS = {
-    "United States": r"United States|\bUSA?\b|New York|San Francisco|Seattle|Chicago|Austin|Boston",
-    "United Kingdom": r"United Kingdom|London|\bUK\b",
-    "Canada": r"Canada|Toronto|Montreal|Vancouver",
-    "India": r"India|Bengaluru|Bangalore|Hyderabad|Mumbai",
-    "Germany": r"Germany|Berlin|Munich",
-    "Australia": r"Australia|Sydney|Melbourne",
-    "United Arab Emirates": r"United Arab Emirates|Dubai|Abu Dhabi",
+    "United States": r"United States|U\.?S\.?A?|New York|San Francisco|Seattle|Chicago|Austin|Boston|Denver|San Jose|Los Angeles|Atlanta|San Diego|Washington DC|San Mateo|California",
+    "United Kingdom": r"United Kingdom|UK|England|Scotland|Wales|London|Manchester|Edinburgh|Bristol|Belfast|Cambridge, UK",
+    "Canada": r"Canada|Toronto|Montr[eé]al|Vancouver|Ottawa|Calgary|Ontario|Qu[eé]bec",
+    "India": r"India|Bengaluru|Bangalore|Hyderabad|Navi Mumbai|Mumbai|Pune|Chennai|Noida|Gurugram|Gurgaon|Delhi|Kolkata|Ahmedabad|Kochi|Coimbatore",
+    "Germany": r"Germany|Deutschland|Berlin|Munich|München|Hamburg|Frankfurt|Cologne|Stuttgart",
+    "Australia": r"Australia|Sydney|Melbourne|Brisbane|Perth|Adelaide|Canberra",
+    "United Arab Emirates": r"United Arab Emirates|UAE|Dubai|Abu Dhabi|Sharjah",
     "Singapore": r"Singapore"
 }
+LOCATION_PATTERNS = {name: re.compile(r"\b(?:" + places + r")\b", re.I) for name, places in COUNTRY_LOCATIONS.items()}
+WORLDWIDE = re.compile(r"(?:remote[\s,(-]+)?(?:worldwide|anywhere in the world|anywhere)(?:[\s,(-]+remote)?\)?|globally remote", re.I)
+
+
+def title_terms(title):
+    normalized = re.sub(r"\b(full|front|back)[\s-]*(stack|end)\b", r"\1 \2", title.casefold())
+    normalized = re.sub(r"\b(sde|swe|software development engineer)\b", "software engineer", normalized)
+    normalized = re.sub(r"\bqa\b", "quality assurance", normalized)
+    aliases = {"developer": "engineer", "developers": "engineer", "engineers": "engineer",
+               "sr": "senior", "jr": "junior"}
+    return {aliases.get(word, word) for word in re.findall(r"[^\W_]+(?:\+\+|#)?", normalized)}
 
 
 def configured_boards():
-    names = os.getenv("GREENHOUSE_BOARDS", "stripe,airbnb,gitlab").split(",")
+    names = os.getenv("GREENHOUSE_BOARDS", DEFAULT_BOARDS).split(",")
     return list(dict.fromkeys(name.strip() for name in names if re.fullmatch(r"[\w-]+", name.strip())))
 
 
@@ -104,8 +116,9 @@ async def discovery_agent(state):
 
 def validation_agent(state):
     matches = []
-    location_pattern = re.compile(r"\b(?:" + COUNTRY_LOCATIONS[state["country"]] + r")\b", re.I)
-    role = state["role"].casefold()
+    country = state["country"]
+    role = state["role"].strip()
+    wanted = title_terms(role)
     for row in state["rows"]:
         if not isinstance(row, dict) or not isinstance(row.get("location"), dict):
             continue
@@ -116,7 +129,9 @@ def validation_agent(state):
         if not all(isinstance(value, str) and value.strip() for value in (title, location, url)):
             continue
         title = html.unescape(title)
-        if role not in title.casefold() or not location_pattern.search(location):
+        if role and (not wanted or not wanted.issubset(title_terms(title))):
+            continue
+        if country and not LOCATION_PATTERNS[country].search(location) and not WORLDWIDE.fullmatch(location.strip()):
             continue
         try:
             parsed = urlsplit(url)
@@ -127,7 +142,7 @@ def validation_agent(state):
         if type(job_id) is not int or job_id <= 0 or ("internal_job_id" in row and row["internal_job_id"] is None):
             continue
         matches.append(dict(id=job_id, board=state["board"], title=title, location=location,
-                            url=url.split("#", 1)[0], country=state["country"], ats="Greenhouse",
+                            url=url.split("#", 1)[0], country=country, ats="Greenhouse",
                             company=row.get("company_name") or state["board"], updated=row.get("updated_at") or "",
                             posted=row.get("first_published"), salary=row.get("pay_input_ranges"),
                             description=plain_text(row.get("content"))))
@@ -172,8 +187,16 @@ async def search_updates(role, country):
 
 
 async def search(role, country):
+    if not role or not country:
+        jobs, unavailable = [], []
+        async for event in search_updates(role, country):
+            if event["type"] == "board":
+                jobs.extend(event["jobs"])
+                if event["unavailable"]:
+                    unavailable.append(event["board"])
+        return {"jobs": jobs, "unavailable": unavailable}
     cache = None
-    cache_key = "jobs:"+sha256(json.dumps([role.casefold(),country,os.getenv("GREENHOUSE_BOARDS")]).encode()).hexdigest()
+    cache_key = "jobs:v2:"+sha256(json.dumps([role.casefold(),country,configured_boards()]).encode()).hexdigest()
     if os.getenv("REDIS_URL"):
         import redis.asyncio as redis
         cache = redis.from_url(os.environ["REDIS_URL"],socket_connect_timeout=1,socket_timeout=1)
@@ -185,10 +208,12 @@ async def search(role, country):
         except redis.RedisError:
             await cache.aclose()
             cache = None
+    full_board_limit = asyncio.Semaphore(3)
     async def board(name):
-        payload = await asyncio.wait_for(greenhouse(name, full=True), 25)
-        state = {"board": name, "role": role, "country": country, "rows": payload["jobs"]}
-        return validation_agent(state)["jobs"]
+        async with full_board_limit:
+            payload = await asyncio.wait_for(greenhouse(name, full=True), 25)
+            state = {"board": name, "role": role, "country": country, "rows": payload["jobs"]}
+            return validation_agent(state)["jobs"]
 
     boards = configured_boards()
     results = await asyncio.gather(*(board(name) for name in boards), return_exceptions=True)

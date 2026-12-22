@@ -34,8 +34,8 @@ export function PageTitle({ title, description, children }: { title: string; des
 
 const instructions = [
   [FileUser, "Prepare your profile", "Import a resume and confirm the details you want to use on applications."],
-  [Search, "Choose an opening", "Search by role and country. Select AI Apply to open the employer’s website."],
-  [Puzzle, "Start the Fieldwork extension", "Open the browser extension on the application tab, sign in, choose the employment country and start AI Apply."],
+  [Puzzle, "Enable the extension", "Load the Fieldwork extension in Chrome or Edge, then reload your workspace."],
+  [Search, "Choose an opening", "Select AI Apply to open the employer’s application. The agent fills supported fields from your confirmed profile and attaches your default resume."],
   [MousePointerClick, "Review and submit", "Answer any questions the extension flags. Check your application and approve the final submission in the side panel."],
 ] as const;
 
