@@ -25,8 +25,8 @@ Open [the candidate workspace](http://localhost:3000), create an account, and up
 ## Install and use the extension
 
 1. Open Chrome's Extensions page, enable Developer mode, select **Load unpacked**, and choose the repository's `extension` directory.
-2. Use **Find jobs** to search configured public Greenhouse boards. **AI Apply** opens the official employer URL. You can also navigate directly to an application.
-3. Click the Fieldwork toolbar icon on the employer tab. Sign in to the same account in the side panel, select the country **of employment**, and click **AI Apply to current tab**. This gesture grants tab access. AI suggestions are optional.
+2. After loading or updating the extension, reload the signed-in workspace at `http://localhost:3000` or `http://127.0.0.1:3000`. Leave the job title blank and choose **All countries** to browse the configured employer boards. You can also filter by title and country. For a worldwide search, choose the applicable employment country before selecting **AI Apply**. The extension opens that employer’s job-specific Greenhouse application and starts autofill using the workspace account, selected employment country, confirmed profile and default resume. **Employer listing** opens the original posting.
+3. To start from an independently opened career page, click the Fieldwork toolbar icon on the employer tab. Sign in, select the employment country and click **AI Apply to current tab**. AI suggestions are optional for this path.
 4. Keep the panel open while the agent works. It reads visible fields, resolves confirmed answers through the API, verifies browser writes, rescans conditional fields, and follows recognized navigation buttons. On an unknown question, answer in the panel or take manual control. A changed origin requires a fresh session.
 5. Check the employer's review page, including uploaded files and screening answers. Edit on the employer page when needed. Only **Approve and submit application** authorizes the final click. A session stays in `SUBMITTING` when the employer's confirmation is unclear. Inspect the employer page before taking further action.
 

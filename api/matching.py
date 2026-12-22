@@ -26,7 +26,9 @@ PREFERENCES = "Current salary|Expected salary|Minimum salary|Salary currency|Ann
 SCREENING = "Years of professional experience|Years of experience with a technology|Currently employed|Previously worked for this company|Remote work experience|Willing to relocate|When can you start|Salary expectations|Willing to undergo a background check|Willing to travel|Reason for seeking a new opportunity|Highest educational qualification|Professional certifications".split("|")
 ALIASES = {"given name":"First name","legal first name":"First name","family name":"Last name","surname":"Last name",
            "email address":"Email","phone number":"Phone","zip code":"Postal code","linkedin profile":"LinkedIn URL",
-           "school":"University","company name":"Employer name","job title":"Job designation","resume cv":"Resume","cv":"Resume"}
+           "school":"University","company name":"Employer name","job title":"Job designation","resume cv":"Resume","cv":"Resume",
+           "location city":"City","linkedin profile url":"LinkedIn URL","github profile url":"GitHub URL",
+           "mobile phone number":"Phone","portfolio url":"Portfolio website","discipline":"Specialization"}
 LEGAL = re.compile(r"consent|agree|certif(y|ication of accuracy)|signature|criminal|conflict|non.compete|previously worked|background check|attest|terms|acknowledge",re.I)
 SENSITIVE = re.compile(r"visas?|sponsor|immigration|authorized|authorisation|authorization|resident|veteran|disab|race|racial|ethnic|gender|military|hispanic|nationality|citizenship",re.I)
 
@@ -82,6 +84,23 @@ def resolve(field, profile, library, session):
         for key,value in values.items():
             if norm(key)==canonical:
                 propose(key,value,"profile")
+        if not section:
+            personal = profile.get("Personal", {})
+            if normalized in ("full name", "legal full name") and personal.get("First name") and personal.get("Last name"):
+                propose("Full name", " ".join(personal[key] for key in ("First name","Middle name","Last name") if personal.get(key)), "profile")
+            work_field = {
+                "who is your current or previous employer": "Employer name",
+                "what is your current or previous job title": "Job designation",
+                "current employer": "Employer name",
+                "current company": "Employer name",
+                "current job title": "Job designation",
+            }.get(normalized)
+            if work_field:
+                history = profile.get("Employment", [])
+                current = [record for record in history if norm(str(record.get("Currently employed", ""))) in ("yes", "true")]
+                candidates = current or (history if "or previous" in normalized else [])
+                if len(candidates) == 1:
+                    propose(work_field, candidates[0].get(work_field), "profile")
         eligibility = profile.get("Eligibility",{}).get(country,{})
         if normalized in {norm(f"Are you legally authorized to work in {country}"),
                           norm(f"Are you legally authorized to work in the {country}")}:

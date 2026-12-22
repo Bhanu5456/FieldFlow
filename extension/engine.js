@@ -4,6 +4,9 @@ globalThis.fieldwork = (() => {
     [...(el.labels||[])].map(l=>l.textContent.replace(l.querySelector("select")?.textContent||"\u0000","")).join(" ").trim() || el.placeholder || el.name || "";
   const clean = s => s.replace(/[\s*]+/g," ").trim();
   const answeredUnchecked=new WeakSet();
+  function selectedOption(el) {
+    return el.closest(".select__control")?.querySelector(".select__single-value")?.textContent.trim() || "";
+  }
   const visible = el => !!el.getClientRects().length && getComputedStyle(el).visibility!=="hidden" && !el.closest("[hidden],[inert],[aria-hidden=true]");
   const all = (selector,root=document) => {
     const items=[...root.querySelectorAll(selector)];
@@ -27,13 +30,16 @@ globalThis.fieldwork = (() => {
       if(peers[0]!==el)continue;
       const container=group(el);
       const legend=container?.querySelector("legend")?.textContent||container?.getAttribute("aria-label")||"";
-      const question=clean(type==="radio"?legend||el.name:label(el));
+      const uploadLabel=type==="file" && el.getRootNode().getElementById?.("upload-label-"+el.id)?.textContent;
+      const question=clean(type==="radio"?legend||el.name:uploadLabel || label(el));
       const record=el.closest("[data-record],fieldset");
       const heading=(record?.getAttribute("data-record")||record?.querySelector("legend")?.textContent||"").toLowerCase();
-      const section=/education/.test(heading)?"Education":/^employment$|employment history|work experience|employment record/.test(heading)?"Employment":"";
-      const index=section?[...new Set(inputs.map(e=>e.closest("[data-record],fieldset")).filter(r=>r&&(r.getAttribute("data-record")||r.querySelector("legend")?.textContent||"").toLowerCase().replace(/\d+/g,"")===heading.replace(/\d+/g,"")))].indexOf(record):0;
+      const education=el.id.match(/^(?:school|degree|discipline|education_start_date|education_end_date)--(\d+)$/);
+      const section=education||/education/.test(heading)?"Education":/^employment$|employment history|work experience|employment record/.test(heading)?"Employment":"";
+      const index=education?Number(education[1]):section?[...new Set(inputs.map(e=>e.closest("[data-record],fieldset")).filter(r=>r&&(r.getAttribute("data-record")||r.querySelector("legend")?.textContent||"").toLowerCase().replace(/\d+/g,"")===heading.replace(/\d+/g,"")))].indexOf(record):0;
       const options=type==="radio"?peers.map(e=>clean(label(e))):el.options?[...el.options].filter(o=>o.value).map(o=>clean(o.text)): [];
-      const filled=type==="checkbox"?el.checked||(!el.required&&answeredUnchecked.has(el)):type==="radio"?peers.some(e=>e.checked):type==="file"?el.files.length>0:!!el.value?.trim();
+      const filled=type==="checkbox"?el.checked||(!el.required&&answeredUnchecked.has(el)):type==="radio"?peers.some(e=>e.checked):type==="file"?el.files.length>0:
+        type==="combobox"&&el.closest(".select__control")?!!selectedOption(el):!!el.value?.trim();
       fields.push({el,peers,label:question.slice(0,300),section,index,type,options,required:peers.some(e=>e.required||e.getAttribute("aria-required")==="true"),filled,invalid:filled&&(el.validity?.valid===false||el.getAttribute("aria-invalid")==="true")})
     }
     return fields
@@ -79,10 +85,19 @@ globalThis.fieldwork = (() => {
       const opts=[...el.options].filter(o=>compare(o.text,value)&&!o.disabled);if(opts.length!==1)return false;
       el.value=opts[0].value;verify=()=>el.value===opts[0].value
     }else if(f.type==="combobox"){
-      el.click();if(el.tagName==="INPUT"){el.value=value;el.dispatchEvent(new Event("input",{bubbles:true}))}
-      await new Promise(r=>setTimeout(r,200));
-      const opts=all('[role=option]').filter(o=>compare(o.textContent,value));if(opts.length!==1)return false;
-      opts[0].click();verify=()=>compare(el.value||el.textContent,value)
+      el.click();if(el.tagName==="INPUT"){
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),"value").set.call(el,String(value));
+        el.dispatchEvent(new Event("input",{bubbles:true}))
+      }
+      let opts=[];
+      for(let attempt=0;attempt<8;attempt++){
+        await new Promise(resolve=>setTimeout(resolve,150));
+        const list=el.getRootNode().getElementById?.(el.getAttribute("aria-controls"));
+        opts=all('[role=option]',list||el.getRootNode()).filter(option=>compare(option.textContent,value));
+        if(opts.length)break
+      }
+      if(opts.length!==1){el.blur();return false}
+      opts[0].click();verify=()=>compare(el.closest(".select__control")?selectedOption(el):el.value||el.textContent,value)
     }else{
       const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),"value")?.set;
       if(!setter)return false;
